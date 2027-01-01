@@ -22,6 +22,20 @@ Press `Esc` to cancel a pending request if Neovim is waiting for input.
 
 Other desktops are untested. Draft requests a plain text copy there, but the clipboard may clear when Draft exits.
 
+## Configuration
+
+Draft uses a [built-in Neovim config](src/draft.lua) by default. It keeps drafts in memory and skips your personal config and plugins.
+
+### Use your own Neovim config
+
+```sh
+draft --config ~/.config/nvim/init.lua
+```
+
+This applies to a single launch. To use it every time you press your shortcut, configure your launcher to run that command instead of opening `Draft.app`.
+
+Draft keeps `q` bound to close in the draft buffer. Your config and plugins can read the selected text, so only load code you trust.
+
 ## Development
 
 On macOS, `./install.sh` builds, signs and installs `/Applications/Draft.app`. Use the same signing identity across builds so macOS can keep Draft’s Accessibility permission.
@@ -34,10 +48,11 @@ On macOS, `./install.sh` builds, signs and installs `/Applications/Draft.app`. U
 4. Run `./install.sh` from the repo.
 5. In System Settings → Privacy & Security → Accessibility, allow `/Applications/Draft.app`.
 
-### Daily workflow
-
-Run `cargo test --locked` to test against the installed `nvim`. Run `./install.sh` to update Draft, then open it with your launcher or the `draft` command.
-
 The installer links `~/.local/bin/draft` to the app. Include `~/.local/bin` in your `PATH` to use the command.
 
-Draft uses [its own Lua config](src/draft.lua) and keeps drafts in memory by default. To load your own config and plugins, run `draft --config ~/.config/nvim/init.lua`. Only use a config you trust with the selected text.
+### Commands
+
+| Command | What it does |
+| --- | --- |
+| `./install.sh` | Build, sign and install Draft. Run it again to update the app. |
+| `cargo test --locked` | Run the tests with your installed version of Neovim. |
