@@ -1,0 +1,18 @@
+{
+  "fill": { "solid": "srgb:0.08235,0.08235,0.08235,1.00000" },
+  "groups": [
+    {
+      "layers": [
+        {
+          "name": "Lines",
+          "image-name": "Lines.svg",
+          "glass": false
+        }
+      ],
+      "shadow": { "kind": "none", "opacity": 0 },
+      "specular": false,
+      "translucency": { "enabled": false, "value": 0 }
+    }
+  ],
+  "supported-platforms": { "squares": ["macOS"] }
+}

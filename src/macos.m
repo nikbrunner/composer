@@ -134,7 +134,7 @@ void draft_capture(void) {
         pid = app.processIdentifier;
         if (launcher(app) || pid == getpid() || [app.bundleIdentifier isEqualToString:@"com.nikbrunner.Draft"] ||
             !frontmost()) return;
-        // A launcher can activate Draft while AppKit loads and encodes the footer icon.
+        // A launcher can activate Composer while AppKit loads and encodes the footer icon.
         canPaste = AXIsProcessTrusted() && !secureFocus(true);
         name = [app.localizedName dataUsingEncoding:NSUTF8StringEncoding];
         NSData *tiff = app.icon.TIFFRepresentation;

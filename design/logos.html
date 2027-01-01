@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Draft / Composer · Icon studies</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      --paper: #fafaf8;
+      --ink: #151515;
+      --accent: var(--ink);
+      --line: color-mix(in srgb, var(--ink) 18%, transparent);
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 16px Geist, system-ui, sans-serif;
+    }
+    body:has(#dark:checked) { --paper: #191919; --ink: #fafaf8; }
+    body:has(#editor:checked) { --paper: #331c21; --ink: #e2d2e0; --accent: #c4d69f; }
+    h1, h2, p, fieldset { margin: 0; }
+    header, h2, .names, .names span, .scale, .sizes { display: flex; align-items: center; }
+    header { height: 100px; padding: 0 4%; justify-content: space-between; }
+    h1 { font-size: 30px; letter-spacing: -.05em; font-weight: 600; }
+    h1 span { opacity: .35; font-weight: 400; }
+    fieldset { display: flex; padding: 3px; border: 1px solid var(--line); border-radius: 9px; }
+    label { cursor: pointer; font-size: 13px; font-weight: 500; border-radius: 6px; padding: 6px 14px; }
+    input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    label:has(:checked) { background: var(--ink); color: var(--paper); }
+    label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+    main { display: grid; grid-template-columns: repeat(3, 1fr); border-block: 1px solid var(--line); }
+    article + article { border-left: 1px solid var(--line); }
+    h2, .sizes, .scale { font: 12px 'Geist Mono', ui-monospace, monospace; letter-spacing: .04em; }
+    h2 { gap: 12px; padding: 26px 10% 0; text-transform: uppercase; }
+    h2 span { opacity: .65; }
+    svg { display: block; fill: currentColor; }
+    .hero { width: 184px; height: 184px; margin: 48px auto; color: var(--accent); }
+    .names { justify-content: center; gap: 24px; font-size: 23px; font-weight: 600; letter-spacing: -.045em; }
+    .names span { gap: 7px; }
+    .names svg { width: 28px; height: 28px; color: var(--accent); }
+    p { text-align: center; font-size: 14px; opacity: .75; margin: 12px 12px 38px; }
+    .scale { background: var(--ink); color: var(--paper); justify-content: center; gap: 36px; height: 134px; }
+    .sizes { justify-content: center; gap: 36px; height: 100px; }
+    .tile { display: grid; place-items: center; background: var(--ink); color: var(--paper); border-radius: 24%; }
+    .tile svg { width: 75%; height: 75%; }
+    .tile:nth-child(1) { width: 64px; height: 64px; }
+    .tile:nth-child(2) { width: 32px; height: 32px; }
+    .tile:nth-child(3) { width: 16px; height: 16px; }
+    footer { display: flex; justify-content: space-between; padding: 18px 4%; opacity: .75; font: 12px 'Geist Mono', ui-monospace, monospace; }
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; }
+      article + article { border-left: 0; border-top: 1px solid var(--line); }
+      header, footer { flex-direction: column; justify-content: center; gap: 12px; height: auto; padding: 20px; }
+      .names { font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true">
+    <symbol id="block" viewBox="0 0 256 256">
+      <path d="M40 20H100V120H40ZM120 20H128C198 20 240 61 240 128S198 236 128 236H12L40 208V142H100V184H124C159 184 178 164 178 128S159 72 124 72H120Z"/>
+    </symbol>
+    <symbol id="lines" viewBox="0 0 256 256">
+      <path d="M240 16H138A112 112 0 0 0 138 240H204L240 204H138A76 76 0 0 1 138 52H204ZM218 72H138A56 56 0 0 0 138 184H182L218 148H138A20 20 0 0 1 138 108H182Z"/>
+    </symbol>
+    <symbol id="return" viewBox="0 0 256 256">
+      <path d="M22 24H76V78H22ZM104 24H156A84 84 0 0 1 156 192H90V236L18 164L90 92V136H156A29 29 0 0 0 156 78H104Z"/>
+    </symbol>
+  </svg>
+  <header>
+    <h1>Draft <span>/</span> Composer</h1>
+    <fieldset aria-label="Preview colours">
+      <label><input type="radio" name="theme" checked>Light</label>
+      <label><input type="radio" name="theme" id="dark">Dark</label>
+      <label><input type="radio" name="theme" id="editor">Editor</label>
+    </fieldset>
+  </header>
+  <main>
+    <article>
+      <h2><span>A</span> Block</h2>
+      <svg class="hero" role="img" aria-label="D with a detached rectangular cursor"><use href="#block"/></svg>
+      <div class="names"><span><svg aria-hidden="true"><use href="#block"/></svg>Draft</span></div>
+      <p>Neovim’s block cursor starts the D.</p>
+      <div class="scale" aria-hidden="true">
+        <svg width="64" height="64"><use href="#block"/></svg>
+        <svg width="32" height="32"><use href="#block"/></svg>
+        <svg width="16" height="16"><use href="#block"/></svg>
+      </div>
+      <div class="sizes" aria-hidden="true">
+        <div class="tile"><svg><use href="#block"/></svg></div>
+        <div class="tile"><svg><use href="#block"/></svg></div>
+        <div class="tile"><svg><use href="#block"/></svg></div>
+      </div>
+    </article>
+    <article>
+      <h2><span>B</span> Lines</h2>
+      <svg class="hero" role="img" aria-label="Two nested C shapes with diagonal ends"><use href="#lines"/></svg>
+      <div class="names"><span><svg aria-hidden="true"><use href="#lines"/></svg>Composer</span></div>
+      <p>Two lines of type bend into a C.</p>
+      <div class="scale" aria-hidden="true">
+        <svg width="64" height="64"><use href="#lines"/></svg>
+        <svg width="32" height="32"><use href="#lines"/></svg>
+        <svg width="16" height="16"><use href="#lines"/></svg>
+      </div>
+      <div class="sizes" aria-hidden="true">
+        <div class="tile"><svg><use href="#lines"/></svg></div>
+        <div class="tile"><svg><use href="#lines"/></svg></div>
+        <div class="tile"><svg><use href="#lines"/></svg></div>
+      </div>
+    </article>
+    <article>
+      <h2><span>C</span> Return</h2>
+      <svg class="hero" role="img" aria-label="A line turns back under a square cursor"><use href="#return"/></svg>
+      <div class="names">
+        <span><svg aria-hidden="true"><use href="#return"/></svg>Draft</span>
+        <span><svg aria-hidden="true"><use href="#return"/></svg>Composer</span>
+      </div>
+      <p>⌘↵ puts the words back where you left off.</p>
+      <div class="scale" aria-hidden="true">
+        <svg width="64" height="64"><use href="#return"/></svg>
+        <svg width="32" height="32"><use href="#return"/></svg>
+        <svg width="16" height="16"><use href="#return"/></svg>
+      </div>
+      <div class="sizes" aria-hidden="true">
+        <div class="tile"><svg><use href="#return"/></svg></div>
+        <div class="tile"><svg><use href="#return"/></svg></div>
+        <div class="tile"><svg><use href="#return"/></svg></div>
+      </div>
+    </article>
+  </main>
+  <footer><span>Symbols and app icons</span><span>64 / 32 / 16 px</span></footer>
+</body>
+</html>

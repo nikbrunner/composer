@@ -20,7 +20,7 @@ fn main() -> Result<()> {
         (Some(flag), Some(path), None) if flag == "--config" => {
             Some(PathBuf::from(path).canonicalize()?)
         }
-        _ => bail!("usage: draft [--config /path/to/init.lua]"),
+        _ => bail!("usage: composer [--config /path/to/init.lua]"),
     };
     // GPUI may activate the process as soon as its event loop starts.
     let target = target::Target::capture();
@@ -48,7 +48,7 @@ fn main() -> Result<()> {
         cx.spawn(async move |cx| match open.await {
             Ok(_) => cx.update(|cx| cx.activate(true)),
             Err(error) => {
-                eprintln!("Could not open Draft: {error}");
+                eprintln!("Could not open Composer: {error}");
                 cx.update(|cx| cx.quit());
             }
         })

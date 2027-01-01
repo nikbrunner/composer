@@ -3,16 +3,21 @@ set -eu
 cd "$(dirname "$0")"
 
 cargo build --release --locked --target-dir target
-app=${2:-target/release/Draft.app}
-mkdir -p "$app/Contents/MacOS"
-cp target/release/draft "$app/Contents/MacOS/draft"
+app=${2:-target/release/Composer.app}
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp target/release/composer "$app/Contents/MacOS/composer"
+xcrun actool assets/Composer.icon --compile "$app/Contents/Resources" \
+    --platform macosx --minimum-deployment-target 11.0 --app-icon Composer \
+    --output-partial-info-plist target/Composer-icon.plist --output-format human-readable-text
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">
 <dict>
-    <key>CFBundleExecutable</key><string>draft</string>
+    <key>CFBundleExecutable</key><string>composer</string>
+    <key>CFBundleIconFile</key><string>Composer</string>
+    <key>CFBundleIconName</key><string>Composer</string>
     <key>CFBundleIdentifier</key><string>com.nikbrunner.Draft</string>
-    <key>CFBundleName</key><string>Draft</string>
+    <key>CFBundleName</key><string>Composer</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>1</string>

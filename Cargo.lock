@@ -775,6 +775,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d7b894f5411737b7867f4827955924d7c254fc9f4d91a6aad6b097804b1018b"
 
 [[package]]
+name = "composer"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-channel",
+ "cc",
+ "gpui",
+ "gpui_platform",
+ "pulldown-cmark",
+ "rmpv",
+]
+
+[[package]]
 name = "concurrent-queue"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1113,19 +1126,6 @@ name = "downcast-rs"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2"
-
-[[package]]
-name = "draft"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-channel",
- "cc",
- "gpui",
- "gpui_platform",
- "pulldown-cmark",
- "rmpv",
-]
 
 [[package]]
 name = "dunce"

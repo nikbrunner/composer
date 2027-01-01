@@ -1,6 +1,6 @@
 # Pasting back on macOS
 
-Emacs Anywhere and Helix Anywhere remember the app, then paste where the cursor is when they return. Neither checks that it’s the original field. [Draft](../src/macos.m) follows the same rule and targets the original running app. If focus moves, the draft could land in another chat or replace a different selection.
+Emacs Anywhere and Helix Anywhere remember the app, then paste where the cursor is when they return. Neither checks that it’s the original field. [Composer](../src/macos.m) follows the same rule and targets the original running app. If focus moves, the draft could land in another chat or replace a different selection.
 
 ## What other apps do
 
@@ -9,14 +9,14 @@ Emacs Anywhere and Helix Anywhere remember the app, then paste where the cursor 
 - [Raycast](https://developers.raycast.com/api-reference/clipboard) promises to paste at the current cursor or selection in the frontmost app. Its docs don’t say how it does that.
 - [Vim Anywhere](https://github.com/cknadler/vim-anywhere/blob/bf405ac5a502c0fdff78ad3c682638b195533619/bin/run#L55-L86) copies the edit and reactivates the previous app. You press Paste yourself.
 
-## How Draft handles focus
+## How Composer handles focus
 
-Draft reads the selection when available. A blank start still allows paste.
+Composer reads the selection when available. A blank start still allows paste.
 
-On `⌘ Return`, Draft copies the text and asks the original app to activate. If the [same app isn’t frontmost](https://developer.apple.com/documentation/appkit/nsworkspace/frontmostapplication) or Draft detects a password field, it leaves the text on the clipboard. If [another app takes the clipboard](../README.md), Draft stays open.
+On `⌘ Return`, Composer copies the text and asks the original app to activate. If the [same app isn’t frontmost](https://developer.apple.com/documentation/appkit/nsworkspace/frontmostapplication) or Composer detects a password field, it leaves the text on the clipboard. If [another app takes the clipboard](../README.md), Composer stays open.
 
-Draft sends `⌘ V` only to that app, once. It never sends Return. [Alfred documents](https://www.alfredapp.com/help/troubleshooting/snippets/) how remapped shortcuts and clipboard managers can interfere. Posting the shortcut doesn’t prove the text landed.
+Composer sends `⌘ V` only to that app, once. It never sends Return. [Alfred documents](https://www.alfredapp.com/help/troubleshooting/snippets/) how remapped shortcuts and clipboard managers can interfere. Posting the shortcut doesn’t prove the text landed.
 
 ## What’s unknown
 
-These sources don’t tell us whether WhatsApp accepts the shortcut from Draft. That needs a test in WhatsApp.
+These sources don’t tell us whether WhatsApp accepts the shortcut from Composer. That needs a test in WhatsApp.

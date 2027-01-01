@@ -1,6 +1,5 @@
 #!/bin/sh
 set -eu
-cd "$(dirname "$0")"
 
 fail() {
     printf '%s\n' "$1" >&2
@@ -14,11 +13,22 @@ development_identity() {
         length($2) == 40 && $2 ~ /^[[:xdigit:]]+$/ &&
         $3 == "\"Apple" && $4 == "Development:" { print $2 }
     ')
-    [ "${#matches}" -le 40 ] || fail 'Found multiple Apple Development identities. Draft needs exactly one.'
+    [ "${#matches}" -le 40 ] || fail 'Found multiple Apple Development identities. Composer needs exactly one.'
     printf '%s\n' "$matches"
 }
 
 [ "$(uname -s)" = Darwin ] || fail 'Run this installer on macOS.'
+app=/Applications/Composer.app
+binary=$app/Contents/MacOS/composer
+link=$HOME/.local/bin/composer
+if [ -e "$link" ] || [ -L "$link" ]; then
+    [ "$(readlink "$link")" = "$binary" ] || fail "Refusing to replace $link."
+fi
+/usr/bin/which -a composer | while IFS= read -r executable; do
+    [ "$executable" -ef "$binary" ] || fail "Refusing to shadow $executable."
+done
+
+cd "$(dirname "$0")"
 command -v cargo >/dev/null || fail 'Install Rust with Cargo from https://rustup.rs/'
 command -v nvim >/dev/null || fail 'Install Neovim and put nvim on your PATH.'
 xcode_help='Install Xcode and select it in Xcode > Settings > Locations > Command Line Tools.'
@@ -55,22 +65,15 @@ if [ -z "$identity" ]; then
     [ -n "$identity" ] || fail "$invalid"
 fi
 
-app=/Applications/Draft.app
-binary=$app/Contents/MacOS/draft
-link=$HOME/.local/bin/draft
-if [ -e "$link" ] || [ -L "$link" ]; then
-    [ "$(readlink "$link")" = "$binary" ] || fail "Refusing to replace $link."
-fi
-
-stage=$(mktemp -d /Applications/.Draft.XXXXXXXX)
+stage=$(mktemp -d /Applications/.Composer.XXXXXXXX)
 trap 'rm -rf "$stage"' EXIT
 trap 'exit 1' HUP INT TERM
-sh package.sh "$identity" "$stage/Draft.app" >/dev/null
+sh package.sh "$identity" "$stage/Composer.app" >/dev/null
 
 mode=install
 [ ! -L "$app" ] || fail "Refusing to replace the symlink at $app."
 if [ -e "$app" ]; then
-    [ -f "$binary" ] || fail "Expected a Draft app at $app."
+    [ -f "$binary" ] || fail "Expected a Composer app at $app."
     codesign --verify --strict -R='identifier "com.nikbrunner.Draft"' "$app" || fail "Cannot verify the existing app at $app."
     mode=swap
 fi
@@ -83,7 +86,7 @@ if renamex_np(args[1], args[2], UInt32(flags)) != 0 {
     perror("renamex_np")
     exit(1)
 }
-' "$stage/Draft.app" "$app" "$mode"
+' "$stage/Composer.app" "$app" "$mode"
 
 if [ ! -L "$link" ]; then
     mkdir -p "$HOME/.local/bin"
