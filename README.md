@@ -1,8 +1,9 @@
-<p align="center">
-  <img src="design/composer.png" width="128" height="128" alt="" />
-</p>
-
-# Composer
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.png" />
+    <img alt="Composer" src="docs/assets/banner-light.png" width="100%" />
+  </picture>
+</h1>
 
 Composer lets you write in a Neovim popup on macOS. It pastes your draft back into the original app without sending it.
 
