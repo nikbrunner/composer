@@ -11,7 +11,7 @@ Emacs Anywhere and Helix Anywhere remember the app, then paste where the cursor 
 
 ## How Composer handles focus
 
-Composer reads the selection when available. A blank start still allows paste.
+Hyper-D lets Composer read the selection before it takes focus. Even a blank draft can paste back when the footer offers Paste. Opening Composer from Applications or the Dock gives you Copy only, as does resuming an unfinished draft.
 
 On `⌘ Return`, Composer copies the text and asks the original app to activate. If the [same app isn’t frontmost](https://developer.apple.com/documentation/appkit/nsworkspace/frontmostapplication) or Composer detects a password field, it leaves the text on the clipboard. If [another app takes the clipboard](../README.md), Composer stays open.
 

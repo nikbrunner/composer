@@ -20,17 +20,10 @@ development_identity() {
 [ "$(uname -s)" = Darwin ] || fail 'Run this installer on macOS.'
 app=/Applications/Composer.app
 binary=$app/Contents/MacOS/composer
-link=$HOME/.local/bin/composer
-if [ -e "$link" ] || [ -L "$link" ]; then
-    [ "$(readlink "$link")" = "$binary" ] || fail "Refusing to replace $link."
-fi
-/usr/bin/which -a composer | while IFS= read -r executable; do
-    [ "$executable" -ef "$binary" ] || fail "Refusing to shadow $executable."
-done
 
 cd "$(dirname "$0")"
 command -v cargo >/dev/null || fail 'Install Rust with Cargo from https://rustup.rs/'
-command -v nvim >/dev/null || fail 'Install Neovim and put nvim on your PATH.'
+sh src/check-nvim.sh
 xcode_help='Install Xcode and select it in Xcode > Settings > Locations > Command Line Tools.'
 developer=$(xcode-select -p) || fail "$xcode_help"
 [ -x "$developer/usr/bin/xcodebuild" ] || fail "$xcode_help"
@@ -88,8 +81,9 @@ if renamex_np(args[1], args[2], UInt32(flags)) != 0 {
 }
 ' "$stage/Composer.app" "$app" "$mode"
 
-if [ ! -L "$link" ]; then
-    mkdir -p "$HOME/.local/bin"
-    ln -s "$binary" "$link"
+link=$HOME/.local/bin/composer
+# Keep trailing newlines in unrelated link targets through command substitution.
+if [ -L "$link" ] && [ "$(readlink -n "$link" && printf .)" = "$binary." ]; then
+    rm "$link" 2>/dev/null || printf '%s\n' 'Warning: Could not remove the old symlink at ~/.local/bin/composer.' >&2
 fi
 printf 'Installed %s\n' "$app"

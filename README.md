@@ -5,38 +5,47 @@
   </picture>
 </h1>
 
-Composer lets you write in a Neovim popup on macOS. It pastes your draft back into the original app without sending it.
+Composer keeps a Neovim popup ready on macOS. Hide it between edits and pick up where you left off.
+
+Composer requires Neovim 0.13 or newer.
 
 ## How it works
 
-1. Place the cursor in a text field or select the text you want to edit.
-2. Open Composer with the shortcut you set in your launcher.
-3. Edit your selection or write a new draft.
-4. Press `⌘ Return` to paste your draft at the cursor or replace the selection.
+Open Composer once from Applications. Press `⌘ W` to hide the blank popup. Composer handles Hyper-D (`⌃ ⌥ ⇧ ⌘ D`) while it’s running. If another app uses Hyper-D, free the shortcut before opening Composer.
 
-Stay in the same chat or window while you write. Composer returns to the original app, but it pastes wherever the cursor is now.
+1. Place the cursor in a text field or select text to edit.
+2. Press Hyper-D. Composer opens your selection in normal mode or a blank draft in insert mode.
+3. Write your draft. Press `⌘ Return` to paste it back or `⇧ ⌘ Return` to copy it.
+
+To resume an unfinished draft, press Hyper-D or click Composer in the Dock. Your text, cursor and undo history stay intact.
+
+Composer and Neovim keep running while the popup is hidden. Drafts live in memory, so finish or copy your work before quitting.
 
 ## Keymaps
 
 | Key | Action |
 | --- | --- |
-| `⌘ Return` | Paste the draft back and close. |
-| `⇧ ⌘ Return` | Copy the draft and close without pasting. |
+| `⌃ ⌥ ⇧ ⌘ D` | Open Composer from another app or resume an unfinished draft. |
+| `⌘ Return` | Paste back and hide the popup when the footer offers Paste. |
+| `⇧ ⌘ Return` | Copy the draft and hide the popup without pasting. |
 | `⌘ V` | Paste clipboard text into the current buffer. |
-| `⌘ W` | Close Composer. |
-| `q` | Close Composer from normal mode in the draft buffer. |
+| `⌘ W` or `⌘ H` | Hide the popup and keep your draft. |
+| `q` | Hide the popup from normal mode in the draft buffer. |
+| `⌘ Q` | Quit Composer and Neovim. Composer asks first if you have unsaved edits. |
 | `Esc` | Return to normal mode or cancel a pending request. |
 
-At the discard prompt, press `q` to discard all changes. Any other key cancels.
+A successful copy or paste clears the draft. To start over without copying, choose File → Discard Draft. At the prompt, press `q` to discard or `Esc` to cancel.
+
+If Composer can’t open a fresh draft, the footer offers to recover text you typed while waiting. Press `⌘ C` to copy the unsent text or `Esc` to discard it.
 
 <details>
 <summary>More about selections, pasting and buffers</summary>
 
-### Why does Composer open a blank buffer?
+### Why does the footer say Copy only?
 
-Composer opens selected text in normal mode. If it can’t read a selection, it opens a blank buffer in insert mode.
+Opening Composer from Applications or the Dock gives it no paste destination. A resumed draft also shows **Copy only** because the original text field may have changed.
 
-On macOS, allow Composer in System Settings → Privacy & Security → Accessibility. Without access, Composer can’t read your selection or paste back. You can still copy your draft.
+Only Hyper-D reads the selection before Composer takes focus. Reading selected text and pasting back require Accessibility access. When Paste is available, stay in the same chat or window. Composer returns to the original app and pastes wherever the cursor is now.
 
 ### What happens if Composer can’t paste?
 
@@ -48,7 +57,9 @@ If another app changes the clipboard before the paste, Composer stays open so yo
 
 Composer copies the original draft buffer, even after `:new` or `:help`. Save or undo changes in other buffers before you copy or paste back.
 
-On macOS, the clipboard holds both plain Markdown and formatted HTML. Other desktops are untested. Composer requests a plain text copy there, but the clipboard may clear when Composer exits.
+Copy and Paste put only plain text on the clipboard. Composer preserves Markdown characters, spaces and blank lines. The receiving app may still reformat the text.
+
+Other desktops are untested. The clipboard may clear when Composer exits there.
 
 </details>
 
@@ -56,23 +67,9 @@ On macOS, the clipboard holds both plain Markdown and formatted HTML. Other desk
 
 Composer uses a [built-in Neovim config](src/draft.lua) by default. It keeps drafts in memory and skips your personal config and plugins.
 
-### Use your own Neovim config
-
-```sh
-composer --config ~/.config/nvim/init.lua
-```
-
-This applies to a single launch. To use it every time you press your shortcut, configure your launcher to run that command instead of opening `Composer.app`.
-
-Composer keeps `q` bound to close in the draft buffer. Your config and plugins can read the selected text, so only load code you trust.
-
 ## Development
 
 On macOS, `./install.sh` builds, signs and installs `/Applications/Composer.app`. Use the same signing identity across builds so macOS can keep Composer’s Accessibility permission.
-
-The installer stops if another `composer` command, such as PHP Composer, is on your `PATH`.
-
-Upgrading from Draft? Point your Raycast shortcut at `/Applications/Composer.app` after installation. The installer leaves `Draft.app` and `~/.local/bin/draft` in place.
 
 ### One-time setup
 
@@ -82,11 +79,13 @@ Upgrading from Draft? Point your Raycast shortcut at `/Applications/Composer.app
 4. Run `./install.sh` from the repo.
 5. In System Settings → Privacy & Security → Accessibility, allow `/Applications/Composer.app`.
 
-The installer links `~/.local/bin/composer` to the app. Include `~/.local/bin` in your `PATH` to use the command.
-
 ### Commands
 
 | Command | What it does |
 | --- | --- |
 | `./install.sh` | Build, sign and install Composer. Run it again to update the app. |
 | `cargo test --locked` | Run the tests with your installed version of Neovim. |
+| `cargo test --locked --features resident-test` | On macOS, also check the wake commands and plain text without touching your clipboard. |
+| `./tests/resident.sh` | Time a cold launch and ten reopens on macOS. Check selection import and draft recovery after switching fields and canceling Quit. |
+
+The resident test takes keyboard focus. Leave the keyboard and mouse alone while it runs. The terminal needs Accessibility and Screen Recording access. The test opens its own app and Neovim, calls the wake handler directly and closes both when it finishes. You can leave your own Composer running.

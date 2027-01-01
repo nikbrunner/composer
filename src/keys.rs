@@ -1,18 +1,53 @@
 use gpui::Keystroke;
 
+#[cfg(target_os = "macos")]
+gpui::actions!(composer, [Hide, CloseWindow, Quit, DiscardDraft]);
+
+#[cfg(target_os = "macos")]
+pub fn set_menus(cx: &mut gpui::App) {
+    use gpui::{KeyBinding, Menu, MenuItem};
+    cx.bind_keys([
+        KeyBinding::new("cmd-h", Hide, None),
+        KeyBinding::new("cmd-w", CloseWindow, None),
+        KeyBinding::new("cmd-q", Quit, None),
+    ]);
+    cx.set_menus([
+        Menu::new("Composer").items([
+            MenuItem::action("Hide Composer", Hide),
+            MenuItem::separator(),
+            MenuItem::action("Quit Composer", Quit),
+        ]),
+        Menu::new("File").items([
+            MenuItem::action("Close Window", CloseWindow),
+            MenuItem::separator(),
+            MenuItem::action("Discard Draft…", DiscardDraft),
+        ]),
+    ]);
+}
+
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub enum Request {
-    Close,
+    Quit,
+    Discard,
+    Wake(i32),
     Copy,
     Paste,
 }
 
 #[derive(Debug, PartialEq)]
+pub enum Input {
+    Key(String),
+    Text(String),
+    Paste(String),
+}
+
+#[derive(Debug, PartialEq)]
 pub enum Action {
-    Input(String),
+    Input(Input),
     PasteClipboard,
     Request(Request),
-    Discard,
+    Close,
+    Confirm,
     Ignore,
 }
 
@@ -31,7 +66,7 @@ pub fn action(key: &Keystroke, held: bool, prompt: bool) -> Action {
     let mods = key.modifiers;
     if prompt {
         return if !held && !mods.modified() && key.key_char.as_deref().unwrap_or(&key.key) == "q" {
-            Action::Discard
+            Action::Confirm
         } else {
             Action::Ignore
         };
@@ -41,7 +76,8 @@ pub fn action(key: &Keystroke, held: bool, prompt: bool) -> Action {
             return Action::Ignore;
         }
         return match (key.key.as_str(), mods.shift) {
-            ("w", false) => Action::Request(Request::Close),
+            ("w", false) => Action::Close,
+            ("q", false) if cfg!(target_os = "macos") => Action::Request(Request::Quit),
             ("v", false) => Action::PasteClipboard,
             ("enter", false) => Action::Request(Request::Paste),
             ("enter", true) => Action::Request(Request::Copy),
@@ -62,14 +98,13 @@ pub fn action(key: &Keystroke, held: bool, prompt: bool) -> Action {
             let Some(text) = key.key_char.as_deref().filter(|s| !s.is_empty()) else {
                 return Action::Ignore;
             };
-            // nvim_input interprets angle-bracket key notation, even in insert mode.
-            return Action::Input(text.replace('<', "<LT>"));
+            return Action::Input(Input::Text(text.into()));
         }
     };
     let ctrl = if mods.control { "C-" } else { "" };
     let alt = if mods.alt { "M-" } else { "" };
     let shift = if mods.shift { "S-" } else { "" };
-    Action::Input(format!("<{ctrl}{alt}{shift}{name}>"))
+    Action::Input(Input::Key(format!("<{ctrl}{alt}{shift}{name}>")))
 }
 
 #[cfg(test)]
@@ -97,7 +132,14 @@ mod tests {
             ("shift-a", Some("A"), "A"),
             ("alt-s", Some("ß"), "ß"),
             ("q", Some("q"), "q"),
-            ("<", Some("<Esc>"), "<LT>Esc>"),
+            ("<", Some("<Esc>"), "<Esc>"),
+        ] {
+            assert_eq!(
+                action(&key(name, text), false, false),
+                Action::Input(Input::Text(expected.into()))
+            );
+        }
+        for (name, text, expected) in [
             ("enter", Some("\n"), "<CR>"),
             ("shift-tab", Some("\t"), "<S-tab>"),
             ("ctrl-r", None, "<C-r>"),
@@ -105,7 +147,7 @@ mod tests {
         ] {
             assert_eq!(
                 action(&key(name, text), false, false),
-                Action::Input(expected.into())
+                Action::Input(Input::Key(expected.into()))
             );
         }
     }
@@ -115,7 +157,9 @@ mod tests {
         for (name, expected) in [
             ("cmd-enter", Action::Request(Request::Paste)),
             ("cmd-shift-enter", Action::Request(Request::Copy)),
-            ("cmd-w", Action::Request(Request::Close)),
+            ("cmd-w", Action::Close),
+            #[cfg(target_os = "macos")]
+            ("cmd-q", Action::Request(Request::Quit)),
             ("cmd-v", Action::PasteClipboard),
             ("cmd-alt-enter", Action::Ignore),
         ] {
@@ -126,9 +170,17 @@ mod tests {
     #[test]
     fn action_only_discards_on_a_separate_unmodified_q() {
         let q = key("q", Some("q"));
-        assert_eq!(action(&q, false, true), Action::Discard);
+        assert_eq!(action(&q, false, true), Action::Confirm);
         assert_eq!(action(&q, true, true), Action::Ignore);
-        for name in ["escape", "cmd-w", "cmd-enter", "ctrl-q", "shift-q", "a"] {
+        for name in [
+            "escape",
+            "cmd-w",
+            "cmd-q",
+            "cmd-enter",
+            "ctrl-q",
+            "shift-q",
+            "a",
+        ] {
             assert_eq!(action(&key(name, None), false, true), Action::Ignore);
         }
     }

@@ -54,6 +54,7 @@ impl Session {
                 !matches!(
                     event,
                     Event::Quit
+                        | Event::MissingDraft(_)
                         | Event::OtherBufferModified(_)
                         | Event::Error(_)
                         | Event::StartupFailed(_)
@@ -78,12 +79,25 @@ impl Session {
             .collect()
     }
 
-    fn text(&mut self) -> String {
+    fn reset_result(&mut self, id: u64) -> bool {
+        let event = self.until(|_, event| {
+            assert!(!matches!(event, Event::Ready), "reset repeated startup");
+            matches!(event, Event::Reset(reply) | Event::ResetFailed(reply) if *reply == id)
+        });
+        matches!(event, Event::Reset(_))
+    }
+
+    fn snapshot(&mut self) -> Event {
         let id = self.editor.snapshot().unwrap();
-        let Event::Text(_, text) =
-            self.until(|_, event| matches!(event, Event::Text(reply, _) if *reply == id))
-        else {
-            unreachable!()
+        self.until(|_, event| {
+            matches!(event, Event::Text(reply, _) | Event::MissingDraft(reply)
+                | Event::OtherBufferModified(reply) if *reply == id)
+        })
+    }
+
+    fn text(&mut self) -> String {
+        let Event::Text(_, text) = self.snapshot() else {
+            panic!("expected a readable draft")
         };
         text
     }
@@ -117,6 +131,10 @@ fn explicit_config_loads_instead_of_the_builtin_theme() {
     session.until(|_, event| matches!(event, Event::Ready));
     session.editor.input("Q").unwrap();
     assert_eq!(session.text(), "Hello!");
+    let id = session.editor.reset(Some("Hello!"), "Next").unwrap();
+    assert!(session.reset_result(id));
+    session.editor.input("Q").unwrap();
+    assert_eq!(session.text(), "Next!");
     assert_ne!(session.grid.background, 0x351b23);
     session.editor.input("q").unwrap();
     session.until(|_, event| matches!(event, Event::Quit));
@@ -134,6 +152,31 @@ fn delayed_config_preserves_early_paste_and_snapshot_order() {
         grid: Grid::default(),
     };
     assert_eq!(session.text(), "q<CR>:q!\n🚲!");
+}
+
+#[test]
+#[ignore = "requires Neovim older than 0.13 on PATH"]
+fn unsupported_neovim_reports_one_specific_startup_failure() {
+    let (editor, events) = Editor::start("", None, 64, ROWS).unwrap();
+    let _ = editor.input("early input");
+    loop {
+        match events.recv_blocking().unwrap() {
+            Event::Redraw(_) => continue,
+            Event::StartupFailed(message) => {
+                assert_eq!(
+                    message,
+                    "Composer requires Neovim 0.13 or newer. Press q to close."
+                );
+                break;
+            }
+            _ => panic!("expected a Neovim version error"),
+        }
+    }
+    assert!(editor.input("late input").is_err());
+    drop(editor);
+    while let Ok(event) = events.recv_blocking() {
+        assert!(matches!(event, Event::Redraw(_)));
+    }
 }
 
 #[test]
@@ -179,25 +222,249 @@ fn snapshots_block_on_unsaved_edits_in_visible_and_hidden_buffers_until_undo() {
     let mut session = Session::new("draft");
     for input in [":new<CR>iunsaved<Esc>", ":hide<CR>"] {
         session.editor.input(input).unwrap();
-        let id = session.editor.snapshot().unwrap();
-        let reply = session
-            .until(|_, event| matches!(event, Event::Text(..) | Event::OtherBufferModified(_)));
-        assert!(matches!(reply, Event::OtherBufferModified(reply_id) if reply_id == id));
+        assert!(matches!(session.snapshot(), Event::OtherBufferModified(_)));
     }
     session.editor.input(":blast<CR>u").unwrap();
     assert_eq!(session.text(), "draft");
 }
 
 #[test]
-fn editing_another_file_cannot_repurpose_an_untouched_blank_draft() {
-    let mut session = Session::new("");
+fn named_draft_undo_to_the_original_text_still_protects_unsaved_changes() {
+    let mut session = Session::new("seed");
+    let before = session.text();
     session
         .editor
-        .input("<Esc>:edit src/grid/test_config.lua<CR>")
+        .input("A!<Esc>:let path = tempname() | execute 'saveas' fnameescape(path)<CR>")
         .unwrap();
-    session.until(|grid, _| grid.cells[0][0].text.as_ref() == "v");
-    session.editor.snapshot().unwrap();
-    session.until(|_, event| matches!(event, Event::Error(_)));
+    assert_eq!(session.text(), "seed!");
+    session.editor.input("u").unwrap();
+    assert!(matches!(session.snapshot(), Event::OtherBufferModified(_)));
+    let reset = session.editor.reset(Some(&before), "replacement").unwrap();
+    assert!(!session.reset_result(reset));
+    session.editor.input("<C-r>:call delete(path)<CR>").unwrap();
+    assert_eq!(session.text(), "seed!");
+}
+
+#[test]
+fn reset_rechecks_the_modified_flag_on_a_named_draft_after_setup() {
+    let mut session = Session::new("seed");
+    session
+        .editor
+        .input(":execute 'file' fnameescape(tempname())<CR>")
+        .unwrap();
+    let before = session.text();
+    session
+        .editor
+        .input(":let old = bufnr() | autocmd BufEnter * ++once call setbufvar(old, '&modified', 1)<CR>")
+        .unwrap();
+    let reset = session.editor.reset(Some(&before), "replacement").unwrap();
+    assert!(!session.reset_result(reset));
+    assert!(matches!(session.snapshot(), Event::OtherBufferModified(_)));
+    session.editor.input(":setlocal nomodified<CR>").unwrap();
+    assert_eq!(session.text(), "seed");
+}
+
+#[test]
+fn modified_acwrite_buffers_block_snapshot_and_reset_before_wipe_or_while_hidden() {
+    for (bufhidden, hide) in [("wipe", ""), ("hide", ":hide<CR>")] {
+        let mut session = Session::new("draft");
+        let before = session.text();
+        session
+            .editor
+            .input(&format!(
+                ":new<CR>:setlocal buftype=acwrite bufhidden={bufhidden}<CR>iunsaved<Esc>{hide}"
+            ))
+            .unwrap();
+        assert!(matches!(session.snapshot(), Event::OtherBufferModified(_)));
+        let reset = session.editor.reset(Some(&before), "replacement").unwrap();
+        assert!(!session.reset_result(reset));
+        if bufhidden == "hide" {
+            session.editor.input(":blast<CR>").unwrap();
+        }
+        session.editor.input("A!<Esc>").unwrap();
+        session.until(|grid, _| grid.cells[0][7].text.as_ref() == "!");
+        assert_eq!(session.screen()[0], "unsaved!");
+        session.editor.input("uu").unwrap();
+        assert_eq!(session.text(), "draft");
+    }
+}
+
+#[test]
+fn reset_orders_new_input_and_starts_each_draft_in_its_initial_mode() {
+    let mut session = Session::new("old");
+    session.editor.input("vl").unwrap();
+    let blank = session.editor.reset(Some("old"), "").unwrap();
+    session.editor.input("quick").unwrap();
+    assert!(session.reset_result(blank));
+    assert_eq!(session.text(), "quick");
+    assert!(session.grid.inserting());
+
+    let seed = "new\n<Esc>🚲\n";
+    let selection = session.editor.reset(Some("quick"), seed).unwrap();
+    session.editor.input("x").unwrap();
+    assert!(session.reset_result(selection));
+    assert_eq!(session.text(), &seed[1..]);
+    assert_eq!(session.grid.mode, "normal");
+    session.editor.input("uq").unwrap();
+    session.until(|_, event| matches!(event, Event::Quit));
+    assert_eq!(session.text(), seed);
+}
+
+#[test]
+fn reset_clears_both_undo_history_and_line_undo() {
+    let mut session = Session::new("private\nsecond");
+    session.editor.input("jxkA!").unwrap();
+    let id = session.editor.reset(Some("private!\necond"), "").unwrap();
+    assert!(session.reset_result(id));
+    session.editor.input("<Esc>uU").unwrap();
+    assert_eq!(session.text(), "");
+}
+
+#[test]
+fn reset_rejects_an_edit_queued_after_the_snapshot() {
+    let mut session = Session::new("draft");
+    let before = session.text();
+    session.editor.input("A!").unwrap();
+    let id = session.editor.reset(Some(&before), "replacement").unwrap();
+    session.editor.input("?").unwrap();
+    assert!(!session.reset_result(id));
+    assert_eq!(session.text(), "draft!?");
+    session.editor.input("<Esc>u").unwrap();
+    assert_eq!(session.text(), "draft");
+}
+
+#[test]
+fn reset_keeps_the_draft_until_setup_succeeds_even_if_hiding_would_delete_it() {
+    for value in ["wipe", "delete", "unload"] {
+        let mut session = Session::new("draft");
+        session
+            .editor
+            .input(&format!(
+                ":setlocal bufhidden={value}<CR>:autocmd BufEnter * ++once throw 'failed'<CR>"
+            ))
+            .unwrap();
+        let id = session.editor.reset(Some("draft"), "next").unwrap();
+        assert!(!session.reset_result(id));
+        assert_eq!(session.text(), "draft");
+        session
+            .editor
+            .input(":call setline(1, &l:bufhidden)<CR>")
+            .unwrap();
+        assert_eq!(session.text(), value);
+        let id = session.editor.reset(Some(value), "next").unwrap();
+        assert!(session.reset_result(id));
+        assert_eq!(session.text(), "next");
+    }
+}
+
+#[test]
+fn reset_preserves_edits_made_by_a_buffer_hook() {
+    let mut session = Session::new("draft");
+    session
+        .editor
+        .input(
+            ":let old = bufnr() | autocmd BufEnter * ++once call setbufline(old, 1, 'later')<CR>",
+        )
+        .unwrap();
+    let id = session.editor.reset(Some("draft"), "replacement").unwrap();
+    assert!(!session.reset_result(id));
+    assert_eq!(session.text(), "later");
+    session.editor.input("A!").unwrap();
+    assert_eq!(session.text(), "later!");
+}
+
+#[test]
+fn reset_allows_escape_during_a_blocked_hook_and_keeps_queued_paste() {
+    let mut session = Session::new("draft");
+    session
+        .editor
+        .input(":autocmd BufEnter * ++once call getchar()<CR>")
+        .unwrap();
+    let id = session.editor.reset(Some("draft"), "").unwrap();
+    session.editor.paste("next").unwrap();
+    session.editor.input("<Esc>").unwrap();
+    assert!(session.reset_result(id));
+    assert_eq!(session.text(), "next");
+}
+
+#[test]
+fn reset_interrupt_cannot_run_a_mapping_even_if_rollback_throws() {
+    let mut session = Session::new("draft");
+    session.editor.input(
+        ":nnoremap <LT>Esc> x<CR>:let old = bufnr()<CR>:autocmd BufEnter * if bufnr() != old | sleep 1150m | endif | throw 'failed'<CR>",
+    ).unwrap();
+    let id = session.editor.reset(Some("draft"), "").unwrap();
+    session.editor.interrupt_reset().unwrap();
+    session.until(|_, event| matches!(event, Event::ResetInterrupted));
+    assert!(!session.reset_result(id));
+    assert_eq!(session.text(), "draft");
+}
+
+#[test]
+fn reset_rechecks_hidden_modified_buffers_after_the_snapshot() {
+    let mut session = Session::new("draft");
+    let before = session.text();
+    session
+        .editor
+        .input(":new<CR>iunsaved<Esc>:hide<CR>")
+        .unwrap();
+    let id = session.editor.reset(Some(&before), "replacement").unwrap();
+    assert!(!session.reset_result(id));
+    session.editor.input(":blast<CR>").unwrap();
+    session.until(|grid, _| grid.cells[0][0].text.as_ref() == "u");
+    assert_eq!(session.screen()[0], "unsaved");
+    session.editor.input("u").unwrap();
+    assert_eq!(session.text(), "draft");
+    let retry = session.editor.reset(Some("draft"), "fresh").unwrap();
+    assert!(session.reset_result(retry));
+    assert_eq!(session.text(), "fresh");
+}
+
+#[test]
+fn missing_draft_recovery_preserves_a_file_that_reused_the_draft_number() {
+    for command in [
+        ":edit src/grid/test_config.lua<CR>",
+        ":file src/grid/test_config.lua<CR>:bunload!<CR>:execute 'buffer' file<CR>",
+    ] {
+        let mut session = Session::new("");
+        session
+            .editor
+            .input("<Esc>:let file = bufnr()<CR>")
+            .unwrap();
+        session.editor.input(command).unwrap();
+        assert!(matches!(session.snapshot(), Event::MissingDraft(_)));
+        session.editor.input("A!<Esc>").unwrap();
+        assert!(matches!(session.snapshot(), Event::OtherBufferModified(_)));
+        let reset = session.editor.reset(None, "").unwrap();
+        assert!(!session.reset_result(reset));
+        session.editor.input("u").unwrap();
+        assert!(matches!(session.snapshot(), Event::MissingDraft(_)));
+
+        let reset = session.editor.reset(None, "").unwrap();
+        assert!(session.reset_result(reset));
+        session
+            .editor
+            .input("<Esc>:call setline(1, bufname(file))<CR>")
+            .unwrap();
+        assert_eq!(session.text(), "src/grid/test_config.lua");
+    }
+}
+
+#[test]
+fn missing_draft_recovery_rechecks_edits_during_setup() {
+    let mut session = Session::new("draft");
+    session.editor.input(":bwipeout!<CR>").unwrap();
+    assert!(matches!(session.snapshot(), Event::MissingDraft(_)));
+    session
+        .editor
+        .input(
+            ":let old = bufnr() | autocmd BufEnter * ++once call setbufline(old, 1, 'later')<CR>",
+        )
+        .unwrap();
+    let reset = session.editor.reset(None, "").unwrap();
+    assert!(!session.reset_result(reset));
+    assert!(matches!(session.snapshot(), Event::OtherBufferModified(_)));
+    assert_eq!(session.screen()[0], "later");
 }
 
 #[test]
@@ -214,11 +481,24 @@ fn replace_cursor_is_horizontal_and_insert_cursor_is_vertical() {
 }
 
 #[test]
-fn missing_draft_is_not_a_blank_snapshot() {
-    let mut session = Session::new("keep me");
-    session.editor.input(":bwipeout!<CR>").unwrap();
-    session.editor.snapshot().unwrap();
-    session.until(|_, event| matches!(event, Event::Error(_)));
+fn missing_draft_recovery_requires_a_missing_draft_and_starts_blank() {
+    for command in [":bwipeout!<CR>", ":bunload!<CR>"] {
+        let mut session = Session::new("keep me");
+        let id = session.editor.reset(None, "").unwrap();
+        assert!(!session.reset_result(id));
+        assert_eq!(session.text(), "keep me");
+
+        session.editor.input(command).unwrap();
+        assert!(matches!(session.snapshot(), Event::MissingDraft(_)));
+        for (expected, text) in [(Some(""), ""), (None, "replacement")] {
+            let id = session.editor.reset(expected, text).unwrap();
+            assert!(!session.reset_result(id));
+        }
+        let id = session.editor.reset(None, "").unwrap();
+        assert!(session.reset_result(id));
+        session.editor.input("new").unwrap();
+        assert_eq!(session.text(), "new");
+    }
 }
 
 #[test]
@@ -316,6 +596,14 @@ fn first_keystrokes_during_startup_reach_the_blank_buffer() {
     session.until(|_, event| matches!(event, Event::Ready));
     session.until(|grid, _| grid.inserting());
     assert_eq!(session.text(), "quick");
+}
+
+#[test]
+fn draft_snapshot_preserves_markdown_spacing_and_blank_lines() {
+    let mut session = Session::new("");
+    let draft = "  **Café**  \n\n\n\t<note> & 🚲\n\n";
+    session.editor.paste(draft).unwrap();
+    assert_eq!(session.text(), draft);
 }
 
 #[test]

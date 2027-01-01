@@ -57,8 +57,8 @@ input_stamp() {
 }
 
 # install.sh swaps the app atomically, including installs from other checkouts.
+binary=/Applications/Composer.app/Contents/MacOS/composer
 app_identity() {
-    local binary=/Applications/Composer.app/Contents/MacOS/composer
     [[ -f $binary && -x $binary ]] && stat -f '%d:%i:%m' "$binary"
 }
 
@@ -81,6 +81,10 @@ current=$(input_stamp) || fail 'Cannot read the Composer build inputs.'
 printf '%s\n' "$inputs $installed" >"$stamp" || fail 'Cannot save the Composer install stamp.'
 
 message='Installed Composer.'
+link=$HOME/.local/bin/composer
+if [[ -L $link && $(readlink -n "$link" 2>/dev/null && printf .) == "$binary." ]]; then
+    message+=' Warning: Could not remove the old symlink at ~/.local/bin/composer.'
+fi
 if pgrep -x composer >/dev/null; then
     message+=' Finish or copy your draft before you quit and reopen Composer to use the new build.'
 fi
