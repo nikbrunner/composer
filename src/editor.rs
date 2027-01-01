@@ -6,9 +6,9 @@ use std::{
     io::{BufReader, Write},
     path::Path,
     process::{Child, ChildStdin, Stdio},
-    sync::mpsc,
+    sync::{Arc, Weak, mpsc},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 pub enum Event {
@@ -88,7 +88,7 @@ enum Command {
 }
 
 struct Writer {
-    input: ChildStdin,
+    input: Weak<ChildStdin>,
     replies: mpsc::Receiver<Reply>,
     request_id: u64,
     queue: mpsc::Receiver<Command>,
@@ -105,7 +105,8 @@ impl Writer {
         message.extend([method.into(), Value::Array(args)]);
         let mut bytes = Vec::new();
         rmpv::encode::write_value(&mut bytes, &Value::Array(message))?;
-        self.input.write_all(&bytes)?;
+        let input = self.input.upgrade().context("Neovim is closing")?;
+        input.as_ref().write_all(&bytes)?;
         Ok(())
     }
 
@@ -229,12 +230,23 @@ impl Writer {
 
 pub struct Editor {
     child: Child,
+    input: Option<Arc<ChildStdin>>,
     commands: mpsc::Sender<Command>,
     next_snapshot: u64,
 }
 
 impl Drop for Editor {
     fn drop(&mut self) {
+        // EOF lets --embed remove its socket even when the writer is waiting for a reply.
+        self.input.take();
+        let deadline = Instant::now() + Duration::from_millis(100);
+        loop {
+            match self.child.try_wait() {
+                Ok(Some(_)) => return,
+                Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(1)),
+                _ => break,
+            }
+        }
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
@@ -279,11 +291,13 @@ impl Editor {
             .stderr(Stdio::null())
             .spawn()
             .context("could not start nvim")?;
-        let input = child.stdin.take().unwrap();
+        let input = Arc::new(child.stdin.take().unwrap());
+        let writer_input = Arc::downgrade(&input);
         let mut output = BufReader::new(child.stdout.take().unwrap());
         let (commands, queue) = mpsc::channel();
         let editor = Self {
             child,
+            input: Some(input),
             commands,
             next_snapshot: FIRST_SNAPSHOT,
         };
@@ -312,7 +326,7 @@ impl Editor {
                 }
             })?;
         let mut writer = Writer {
-            input,
+            input: writer_input,
             replies: fast,
             request_id: 1,
             queue,

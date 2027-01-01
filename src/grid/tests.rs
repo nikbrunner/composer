@@ -89,6 +89,22 @@ impl Session {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn dropping_the_editor_removes_neovims_socket() {
+    use std::os::unix::fs::FileTypeExt;
+
+    let mut session = Session::new("draft");
+    session
+        .editor
+        .input(":call setline(1, v:servername)<CR>")
+        .unwrap();
+    let socket = std::path::PathBuf::from(session.text());
+    assert!(socket.metadata().unwrap().file_type().is_socket());
+    drop(session);
+    assert!(!socket.try_exists().unwrap(), "leaked {}", socket.display());
+}
+
 #[test]
 fn explicit_config_loads_instead_of_the_builtin_theme() {
     let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/grid/test_config.lua");
