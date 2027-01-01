@@ -1,0 +1,16 @@
+[package]
+name = "draft"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow = "1"
+async-channel = "2"
+gpui = "0.3.0"
+gpui_platform = { version = "0.3.0", features = ["font-kit", "runtime_shaders", "wayland", "x11"] }
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+rmpv = "1"
+
+[build-dependencies]
+cc = "1"
